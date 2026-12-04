@@ -199,8 +199,11 @@ async function saveGh(){
   }catch(e){ setMsg("g_msg","সেভ হয়নি: "+e.message); }
 }
 
+// ==========================================
+// ✅ এখানে ডাউনলোড লিংক ঠিক করা হয়েছে
+// ==========================================
 function fileUrl(path){
-  return `https://github.com/${gh.owner}/${gh.repo}/raw/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 async function loadApps(){
