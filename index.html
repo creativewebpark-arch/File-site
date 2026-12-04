@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APK স্টোর</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,'Noto Sans Bengali',sans-serif}
+body{background:#0f1220;color:#eef;min-height:100vh;padding:16px}
+.wrap{max-width:560px;margin:0 auto}
+h1{text-align:center;margin:20px 0;font-size:26px;color:#7cf}
+h3{margin-bottom:6px}
+.card{background:#1a1f36;border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 4px 14px #0006}
+input,textarea{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #334;background:#0f1220;color:#fff;font-size:16px}
+input[type=file]{padding:10px}
+button,.btn{display:inline-block;border:0;border-radius:10px;padding:13px 18px;font-size:16px;font-weight:600;cursor:pointer;background:#2a7fff;color:#fff;text-decoration:none;text-align:center}
+button:disabled{opacity:.5}
+.full{width:100%;margin-top:8px}
+.green{background:#16a34a}.red{background:#dc2626;padding:9px 14px;font-size:14px}.gray{background:#374151}
+.meta{font-size:13px;color:#9aa;margin:4px 0 10px}
+.desc{font-size:15px;color:#ccd;margin-bottom:12px;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.msg{text-align:center;color:#f88;min-height:22px;margin-top:6px;font-size:14px}
+.ok{color:#6e6}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.hide{display:none}
+.tag{font-size:12px;background:#2a7fff33;color:#7cf;padding:3px 9px;border-radius:20px}
+.bar{height:10px;background:#0f1220;border-radius:6px;overflow:hidden;margin-top:8px}
+.bar div{height:100%;width:0;background:#16a34a;transition:width .2s}
+small{color:#9aa;display:block;margin-top:4px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>📦 APK স্টোর</h1>
+
+<!-- প্রথমবার সেটআপ -->
+<div id="setup" class="card hide">
+  <h3>প্রথমবার সেটআপ</h3>
+  <input id="s_user" type="password" placeholder="ইউজার পাসওয়ার্ড (ডাউনলোডের জন্য)">
+  <input id="s_admin" type="password" placeholder="অ্যাডমিন পাসওয়ার্ড (আপলোডের জন্য)">
+  <button class="full" onclick="doSetup()">সেভ করুন</button>
+  <div class="msg" id="s_msg"></div>
+</div>
+
+<!-- লগইন -->
+<div id="login" class="card hide">
+  <input id="pass" type="password" placeholder="পাসওয়ার্ড দিন" onkeydown="if(event.key==='Enter')doLogin()">
+  <button class="full" onclick="doLogin()">প্রবেশ করুন</button>
+  <div class="msg" id="l_msg"></div>
+</div>
+
+<!-- মূল অংশ -->
+<div id="main" class="hide">
+  <div class="top"><span class="tag" id="role"></span><button class="btn gray" style="padding:8px 14px;font-size:14px" onclick="logout()">লগআউট</button></div>
+
+  <div id="adminBox" class="hide">
+    <div class="card">
+      <h3>⚙️ GitHub সেটিং</h3>
+      <input id="g_owner" placeholder="GitHub ইউজারনেম">
+      <input id="g_repo" placeholder="APK রাখার repo নাম (public হতে হবে)">
+      <input id="g_token" type="password" placeholder="GitHub Token (শুধু এই ফোনে থাকবে)">
+      <button class="full gray" onclick="saveGh()">সেভ করুন</button>
+      <div class="msg" id="g_msg"></div>
+    </div>
+
+    <div class="card">
+      <h3>⬆️ নতুন APK আপলোড</h3>
+      <input id="a_name" placeholder="অ্যাপের নাম">
+      <input id="a_ver" placeholder="ভার্সন (যেমন 1.0)">
+      <textarea id="a_desc" rows="3" placeholder="বিবরণ"></textarea>
+      <input id="a_file" type="file" accept=".apk,application/vnd.android.package-archive">
+      <button id="a_btn" class="full green" onclick="uploadApp()">আপলোড করুন</button>
+      <div class="bar"><div id="a_bar"></div></div>
+      <div class="msg" id="a_msg"></div>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</div>
+</div>
+
+<script>
+// ====== আপনার Firebase কোড ======
+const firebaseConfig = {
+  apiKey: "AIzaSyCcsZPI6tBk2r_wKvGErfkQVcrFvdyerGg",
+  authDomain: "file-share-98360.firebaseapp.com",
+  databaseURL: "",   // খালি থাকলে নিজে থেকে খুঁজে নেবে
+  projectId: "file-share-98360",
+  storageBucket: "file-share-98360.firebasestorage.app",
+  messagingSenderId: "872729089273",
+  appId: "1:872729089273:web:f4764dd95bbaf36c66fe28",
+  measurementId: "G-5W9SP1QLTY"
+};
+// =================================
+
+let DB = (firebaseConfig.databaseURL||"").replace(/\/$/, "");
+async function findDb(){
+  if(DB) return;
+  const cached = localStorage.getItem("dburl");
+  if(cached){ DB = cached; return; }
+  const id = firebaseConfig.projectId + "-default-rtdb";
+  const list = [
+    `https://${id}.firebaseio.com`,
+    `https://${id}.asia-southeast1.firebasedatabase.app`,
+    `https://${id}.europe-west1.firebasedatabase.app`
+  ];
+  for(const u of list){
+    try{
+      const r = await fetch(u + "/.json?shallow=true");
+      if([200,401,403].includes(r.status)){ DB = u; localStorage.setItem("dburl",u); return; }
+    }catch(e){}
+  }
+  throw new Error("Realtime Database পাওয়া যায়নি");
+}
+const $ = id => document.getElementById(id);
+let role = null, appsData = {}, gh = {owner:"", repo:""};
+
+async function sha(t){
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function api(path, method="GET", body){
+  const r = await fetch(DB + path + ".json", {
+    method, headers:{"Content-Type":"application/json"},
+    body: body===undefined ? undefined : JSON.stringify(body)
+  });
+  if(!r.ok) throw new Error("Firebase error " + r.status);
+  return r.json();
+}
+function esc(s){ const d=document.createElement("div"); d.textContent=s??""; return d.innerHTML; }
+function mb(n){ return (n/1048576).toFixed(1)+" MB"; }
+function setMsg(id,t,ok){ const e=$(id); e.textContent=t; e.className="msg"+(ok?" ok":""); }
+
+async function init(){
+  try{
+    await findDb();
+    const s = await api("/settings");
+    if(!s){ $("setup").classList.remove("hide"); return; }
+    gh = s.gh || gh;
+    const saved = sessionStorage.getItem("h");
+    if(saved){
+      if(saved===s.admin) return enter("admin");
+      if(saved===s.user) return enter("user");
+    }
+    $("login").classList.remove("hide");
+  }catch(e){
+    $("login").classList.remove("hide");
+    setMsg("l_msg","Firebase সংযোগ হচ্ছে না। কোড ও Rules চেক করুন।");
+  }
+}
+
+async function doSetup(){
+  const u=$("s_user").value, a=$("s_admin").value;
+  if(u.length<4||a.length<4){ setMsg("s_msg","পাসওয়ার্ড কমপক্ষে ৪ অক্ষর দিন"); return; }
+  if(u===a){ setMsg("s_msg","দুইটা পাসওয়ার্ড আলাদা দিন"); return; }
+  try{
+    await api("/settings","PUT",{user:await sha(u), admin:await sha(a)});
+    location.reload();
+  }catch(e){ setMsg("s_msg","সেভ হয়নি: "+e.message); }
+}
+
+async function doLogin(){
+  const h = await sha($("pass").value);
+  try{
+    const s = await api("/settings");
+    gh = s.gh || gh;
+    if(h===s.admin){ sessionStorage.setItem("h",h); enter("admin"); }
+    else if(h===s.user){ sessionStorage.setItem("h",h); enter("user"); }
+    else setMsg("l_msg","ভুল পাসওয়ার্ড");
+  }catch(e){ setMsg("l_msg","সংযোগ সমস্যা"); }
+}
+
+function logout(){ sessionStorage.removeItem("h"); location.reload(); }
+
+function enter(r){
+  role = r;
+  $("login").classList.add("hide");
+  $("main").classList.remove("hide");
+  $("role").textContent = r==="admin" ? "অ্যাডমিন" : "ইউজার";
+  if(r==="admin"){
+    $("adminBox").classList.remove("hide");
+    $("g_owner").value = gh.owner||"";
+    $("g_repo").value = gh.repo||"";
+    $("g_token").value = localStorage.getItem("gh_token")||"";
+  }
+  loadApps();
+}
+
+async function saveGh(){
+  const owner=$("g_owner").value.trim(), repo=$("g_repo").value.trim(), token=$("g_token").value.trim();
+  if(!owner||!repo||!token){ setMsg("g_msg","তিনটা ঘরই পূরণ করুন"); return; }
+  try{
+    await api("/settings/gh","PUT",{owner,repo});
+    localStorage.setItem("gh_token",token);
+    gh={owner,repo};
+    setMsg("g_msg","সেভ হয়েছে ✓",true);
+    loadApps();
+  }catch(e){ setMsg("g_msg","সেভ হয়নি: "+e.message); }
+}
+
+function fileUrl(path){
+  return `https://github.com/${gh.owner}/${gh.repo}/raw/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+async function loadApps(){
+  $("list").innerHTML = '<div class="card" style="text-align:center">লোড হচ্ছে...</div>';
+  try{ appsData = await api("/apps") || {}; }catch(e){ $("list").innerHTML='<div class="card msg">লোড করা যায়নি</div>'; return; }
+  const keys = Object.keys(appsData).sort((a,b)=>(appsData[b].time||0)-(appsData[a].time||0));
+  if(!keys.length){ $("list").innerHTML='<div class="card" style="text-align:center">এখনো কোনো APK নেই</div>'; return; }
+  $("list").innerHTML = keys.map(k=>{
+    const a = appsData[k];
+    return `<div class="card">
+      <h3>${esc(a.name)}</h3>
+      <div class="meta">ভার্সন ${esc(a.ver)} • ${a.size?mb(a.size)+" • ":""}${new Date(a.time).toLocaleDateString("bn-BD")}</div>
+      <div class="desc">${esc(a.desc)}</div>
+      <div class="row">
+        <a class="btn green" href="${esc(fileUrl(a.path))}" rel="noopener">⬇️ ডাউনলোড ও ইন্সটল</a>
+        ${role==="admin" ? `<button class="red" onclick="delApp('${k}')">মুছুন</button>` : ""}
+      </div></div>`;
+  }).join("");
+}
+
+function ghHeaders(token){
+  return {"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"};
+}
+
+function toBase64(file){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(r.result.split(",")[1]);
+    r.onerror=()=>rej(new Error("ফাইল পড়া যায়নি"));
+    r.readAsDataURL(file);
+  });
+}
+
+function putFile(path, b64, token){
+  return new Promise((res,rej)=>{
+    const x=new XMLHttpRequest();
+    x.open("PUT",`https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`);
+    const h=ghHeaders(token); for(const k in h) x.setRequestHeader(k,h[k]);
+    x.upload.onprogress=e=>{ if(e.lengthComputable) $("a_bar").style.width=(e.loaded/e.total*100)+"%"; };
+    x.onload=()=>{ x.status>=200&&x.status<300 ? res() : rej(new Error("GitHub "+x.status+": "+(JSON.parse(x.responseText||"{}").message||""))); };
+    x.onerror=()=>rej(new Error("নেটওয়ার্ক সমস্যা"));
+    x.send(JSON.stringify({message:"Add "+path,content:b64}));
+  });
+}
+
+async function uploadApp(){
+  const token=localStorage.getItem("gh_token");
+  const name=$("a_name").value.trim(), ver=$("a_ver").value.trim(), desc=$("a_desc").value.trim();
+  const file=$("a_file").files[0];
+  if(!gh.owner||!gh.repo||!token){ setMsg("a_msg","আগে GitHub সেটিং সেভ করুন"); return; }
+  if(!name||!file){ setMsg("a_msg","অ্যাপের নাম ও APK ফাইল দিন"); return; }
+  if(file.size>95*1048576){ setMsg("a_msg","ফাইল ৯৫ MB এর বেশি, GitHub নেবে না"); return; }
+  $("a_btn").disabled=true; $("a_bar").style.width="0";
+  try{
+    setMsg("a_msg","ফাইল প্রস্তুত হচ্ছে...",true);
+    const b64=await toBase64(file);
+    const path="apks/"+Date.now()+"-"+file.name.replace(/[^\w.\-]/g,"_");
+    setMsg("a_msg","GitHub এ আপলোড হচ্ছে, অপেক্ষা করুন...",true);
+    await putFile(path,b64,token);
+    await api("/apps","POST",{name,ver,desc,path,size:file.size,time:Date.now()});
+    ["a_name","a_ver","a_desc","a_file"].forEach(i=>$(i).value="");
+    $("a_bar").style.width="100%";
+    setMsg("a_msg","আপলোড সম্পন্ন ✓",true);
+    loadApps();
+  }catch(e){ setMsg("a_msg","ব্যর্থ: "+e.message); }
+  $("a_btn").disabled=false;
+}
+
+async function delApp(k){
+  if(!confirm("এই APK মুছবেন?")) return;
+  const a=appsData[k], token=localStorage.getItem("gh_token");
+  try{
+    if(token && a.path){
+      const u=`https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${a.path.split("/").map(encodeURIComponent).join("/")}`;
+      const r=await fetch(u,{headers:ghHeaders(token)});
+      if(r.ok){
+        const j=await r.json();
+        await fetch(u,{method:"DELETE",headers:ghHeaders(token),body:JSON.stringify({message:"Delete "+a.path,sha:j.sha})});
+      }
+    }
+    await api("/apps/"+k,"DELETE");
+    loadApps();
+  }catch(e){ alert("মুছতে সমস্যা: "+e.message); }
+}
+
+init();
+</script>
+</body>
+</html>
