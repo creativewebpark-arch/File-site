@@ -85,7 +85,7 @@ small{color:#9aa;display:block;margin-top:4px;line-height:1.5}
 const firebaseConfig = {
   apiKey: "AIzaSyCcsZPI6tBk2r_wKvGErfkQVcrFvdyerGg",
   authDomain: "file-share-98360.firebaseapp.com",
-  databaseURL: "",   // খালি থাকলে নিজে থেকে খুঁজে নেবে
+  databaseURL: "",   
   projectId: "file-share-98360",
   storageBucket: "file-share-98360.firebasestorage.app",
   messagingSenderId: "872729089273",
@@ -199,9 +199,6 @@ async function saveGh(){
   }catch(e){ setMsg("g_msg","সেভ হয়নি: "+e.message); }
 }
 
-// ==========================================
-// ✅ এখানে ডাউনলোড লিংক ঠিক করা হয়েছে
-// ==========================================
 function fileUrl(path){
   return `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
@@ -211,17 +208,53 @@ async function loadApps(){
   try{ appsData = await api("/apps") || {}; }catch(e){ $("list").innerHTML='<div class="card msg">লোড করা যায়নি</div>'; return; }
   const keys = Object.keys(appsData).sort((a,b)=>(appsData[b].time||0)-(appsData[a].time||0));
   if(!keys.length){ $("list").innerHTML='<div class="card" style="text-align:center">এখনো কোনো APK নেই</div>'; return; }
+  
   $("list").innerHTML = keys.map(k=>{
     const a = appsData[k];
+    // এখানে অনক্লিক ইভেন্টে downloadFile ফাংশনটি কল করা হয়েছে
     return `<div class="card">
       <h3>${esc(a.name)}</h3>
       <div class="meta">ভার্সন ${esc(a.ver)} • ${a.size?mb(a.size)+" • ":""}${new Date(a.time).toLocaleDateString("bn-BD")}</div>
       <div class="desc">${esc(a.desc)}</div>
       <div class="row">
-        <a class="btn green" href="${esc(fileUrl(a.path))}" rel="noopener">⬇️ ডাউনলোড ও ইন্সটল</a>
+        <a class="btn green" href="javascript:void(0)" onclick="downloadFile('${esc(fileUrl(a.path))}', '${esc(a.name)}.apk')">⬇️ ডাউনলোড ও ইন্সটল</a>
         ${role==="admin" ? `<button class="red" onclick="delApp('${k}')">মুছুন</button>` : ""}
       </div></div>`;
   }).join("");
+}
+
+// ✅ ফাইলকে জোরপূর্বক ব্লব হিসেবে ডাউনলোড করার নতুন ফাংশন
+async function downloadFile(url, filename) {
+  try {
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = "⏳ ডাউনলোড হচ্ছে...";
+    btn.style.pointerEvents = "none";
+
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Network response was not ok");
+    
+    const blob = await response.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(blobUrl);
+    
+    btn.innerHTML = "✅ ডাউনলোড সম্পন্ন";
+    setTimeout(() => {
+      btn.innerHTML = originalText;
+      btn.style.pointerEvents = "auto";
+    }, 3000);
+  } catch (error) {
+    alert("ডাউনলোডে সমস্যা হয়েছে! ইন্টারনেট চেক করে আবার চেষ্টা করুন।");
+    event.target.innerHTML = "⬇️ ডাউনলোড ও ইন্সটল";
+    event.target.style.pointerEvents = "auto";
+  }
 }
 
 function ghHeaders(token){
